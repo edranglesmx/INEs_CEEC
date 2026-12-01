@@ -1,0 +1,879 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ine Gestión de Turnos</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Fuente Inter de Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <script>
+        // Paleta de colores personalizada extraída de la imagen de referencia
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        palette: {
+                            oxford: '#454248',   // Gris Oxford (Pantone Black 3)
+                            gray: '#B2B2B2',     // Gris (Pantone Cool Gray 6)
+                            beige: '#C5A989',    // Beige (Pantone 7502)
+                            midgray: '#828A91',  // Gris medio (Pantone 430)
+                            lightgray: '#C5C9CC',// Gris claro (Pantone 427)
+                            warmgray: '#DDD4CE', // Gris cálido (Pantone Warm Gray 1)
+                            black: '#000000',    // Negro
+                            white: '#FFFFFF'     // Blanco
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-palette-warmgray/35 text-palette-oxford min-h-screen font-sans antialiased selection:bg-palette-beige selection:text-palette-white flex flex-col">
+
+    <!-- Contenedor de notificaciones flotantes (Toast) -->
+    <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Encabezado principal -->
+    <header class="bg-palette-white/95 backdrop-blur-md border-b border-palette-lightgray/70 sticky top-0 z-30">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-4">
+            
+            <!-- Izquierda: Título Control de Turnos -->
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-palette-oxford flex items-center justify-center text-palette-beige shadow-md shadow-palette-oxford/15 shrink-0">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-lg sm:text-xl font-bold text-palette-black tracking-tight">Instituto Nacional Electoral</h1>
+                    <p class="text-xs text-palette-midgray">&bull;Gestión de tiempos &bull;</p>
+                </div>
+            </div>
+
+            <!-- Centro: Logotipo institucional (en medio de Control de Turnos y Probar sonido) -->
+            <div class="flex items-center justify-center order-3 sm:order-2 w-full sm:w-auto py-1 sm:py-0 border-t sm:border-t-0 border-palette-lightgray/40">
+                <img 
+                    src="logotipo.jpg" 
+                    onerror="if(!this.dataset.tried){this.dataset.tried='1';this.src='logotipo.jpeg';}" 
+                    alt="Logotipo Instituto Nacional Electoral" 
+                    class="h-10 sm:h-12 w-auto object-contain mix-blend-multiply select-none"
+                >
+            </div>
+
+            <!-- Derecha: Botón Probar sonido e interruptor Auto-siguiente -->
+            <div class="flex items-center gap-3 sm:gap-4 order-2 sm:order-3">
+                <button id="btn-test-sound" type="button" class="text-xs font-semibold text-palette-oxford hover:text-palette-black bg-palette-warmgray/60 hover:bg-palette-warmgray px-3 py-2 rounded-xl transition flex items-center gap-1.5" title="Probar sonido de alerta">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-palette-beige" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+                    </svg>
+                    <span class="hidden sm:inline">Probar sonido</span>
+                </button>
+
+                <label class="inline-flex items-center cursor-pointer select-none bg-palette-white border border-palette-lightgray px-3 py-1.5 rounded-xl shadow-sm">
+                    <input type="checkbox" id="auto-advance-toggle" class="sr-only peer">
+                    <div class="relative w-9 h-5 bg-palette-lightgray peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-palette-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-palette-white after:border-palette-gray after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-palette-beige"></div>
+                    <span class="ms-2.5 text-xs font-medium text-palette-oxford">Auto-siguiente</span>
+                </label>
+            </div>
+        </div>
+    </header>
+
+    <!-- Contenido Principal -->
+    <main class="flex-grow max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-10">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            
+            <!-- COLUMNA IZQUIERDA (7 cols): Temporizador Circular y Controles -->
+            <section class="lg:col-span-7 bg-palette-white rounded-3xl shadow-xl shadow-palette-oxford/5 border border-palette-lightgray/60 p-6 sm:p-10 flex flex-col items-center justify-between">
+                
+                <!-- Indicador de Turno Actual -->
+                <div class="w-full text-center mb-4">
+                    <div id="active-turn-badge" class="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-palette-warmgray/50 border border-palette-warmgray text-palette-oxford font-semibold text-sm sm:text-base transition-all">
+                        <span class="w-2.5 h-2.5 rounded-full bg-palette-beige" id="status-dot"></span>
+                        <span id="current-turn-display">Sin turnos asignados</span>
+                    </div>
+                </div>
+
+                <!-- Contenedor del Temporizador Circular SVG -->
+                <div class="relative w-64 h-64 sm:w-80 sm:h-80 md:w-[340px] md:h-[340px] my-2 flex items-center justify-center select-none">
+                    <svg class="w-full h-full -rotate-90 transform overflow-visible" viewBox="0 0 260 260">
+                        <!-- Anillo de fondo en Gris cálido (#DDD4CE) -->
+                        <circle 
+                            cx="130" 
+                            cy="130" 
+                            r="112" 
+                            fill="none" 
+                            stroke="#DDD4CE" 
+                            stroke-width="24"
+                        />
+                        <!-- Barra de progreso activa en Beige (#C5A989) -->
+                        <circle 
+                            id="progress-ring"
+                            cx="130" 
+                            cy="130" 
+                            r="112" 
+                            fill="none" 
+                            stroke="#C5A989" 
+                            stroke-width="24" 
+                            stroke-linecap="round"
+                            stroke-dasharray="703.71675"
+                            stroke-dashoffset="0"
+                            class="transition-[stroke-dashoffset,stroke] duration-200 ease-linear"
+                        />
+                    </svg>
+
+                    <!-- Texto central en Gris Oxford (#454248) -->
+                    <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                        <span id="timer-display" class="text-5xl sm:text-6xl md:text-[64px] font-bold tracking-tight text-palette-oxford tabular-nums">
+                            01:00
+                        </span>
+                        <span id="timer-status-label" class="text-xs font-semibold uppercase tracking-widest text-palette-midgray mt-1">
+                            Listo
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Botones de Control Principales -->
+                <div class="w-full max-w-md mt-6 grid grid-cols-3 gap-3">
+                    <!-- Botón Iniciar / Pausar -->
+                    <button id="btn-start-pause" type="button" class="col-span-3 sm:col-span-1 bg-palette-oxford hover:bg-palette-black active:scale-[0.98] text-palette-white font-semibold py-3.5 px-5 rounded-2xl shadow-lg shadow-palette-oxford/20 transition flex items-center justify-center gap-2 text-base">
+                        <svg id="icon-play" xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-palette-beige" viewBox="0 0 20 20" fill="currentColor">
+                            <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd" />
+                        </svg>
+                        <svg id="icon-pause" xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-palette-beige hidden" viewBox="0 0 20 20" fill="currentColor">
+                            <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zM7 8a1 1 0 012 0v4a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v4a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd" />
+                        </svg>
+                        <span id="text-start-pause">Iniciar</span>
+                    </button>
+
+                    <!-- Botón Reiniciar -->
+                    <button id="btn-reset" type="button" class="col-span-1 bg-palette-warmgray/60 hover:bg-palette-warmgray active:scale-[0.98] text-palette-oxford font-semibold py-3.5 px-4 rounded-2xl transition flex items-center justify-center gap-1.5 text-sm sm:text-base">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                        </svg>
+                        <span>Reiniciar</span>
+                    </button>
+
+                    <!-- Botón Siguiente Turno -->
+                    <button id="btn-next-turn" type="button" class="col-span-2 sm:col-span-1 bg-palette-beige hover:opacity-90 active:scale-[0.98] text-palette-white font-semibold py-3.5 px-4 rounded-2xl shadow-md shadow-palette-beige/25 transition flex items-center justify-center gap-1.5 text-sm sm:text-base">
+                        <span>Siguiente</span>
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M13 5l7 7-7 7M5 5l7 7-7 7" />
+                        </svg>
+                    </button>
+                </div>
+
+                <!-- Configuración de Duración en Minutos -->
+                <div class="w-full max-w-md mt-8 pt-6 border-t border-palette-lightgray/60">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <label for="minutes-input" class="text-sm font-semibold text-palette-oxford flex items-center gap-2">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-palette-beige" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </svg>
+                            Duración (minutos):
+                        </label>
+                        
+                        <div class="flex items-center gap-2">
+                            <input 
+                                type="number" 
+                                id="minutes-input" 
+                                min="0.05" 
+                                max="180" 
+                                step="any" 
+                                value="1" 
+                                class="w-24 px-3 py-2 text-center font-bold text-palette-oxford bg-palette-warmgray/30 border border-palette-lightgray rounded-xl focus:outline-none focus:ring-2 focus:ring-palette-beige"
+                            >
+                            <button id="btn-apply-time" type="button" class="px-3.5 py-2 bg-palette-oxford hover:bg-palette-black text-palette-white font-semibold text-sm rounded-xl transition">
+                                Aplicar
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Botones rápidos de tiempo -->
+                    <div class="flex flex-wrap items-center gap-2 mt-3">
+                        <span class="text-xs text-palette-midgray mr-1">Rápido:</span>
+                        <button type="button" data-mins="0.5" class="quick-time-btn px-2.5 py-1 text-xs font-medium rounded-lg bg-palette-warmgray/40 hover:bg-palette-warmgray text-palette-oxford transition">30 seg</button>
+                        <button type="button" data-mins="1" class="quick-time-btn px-2.5 py-1 text-xs font-semibold rounded-lg bg-palette-beige text-palette-white transition">1 min</button>
+                        <button type="button" data-mins="2" class="quick-time-btn px-2.5 py-1 text-xs font-medium rounded-lg bg-palette-warmgray/40 hover:bg-palette-warmgray text-palette-oxford transition">2 min</button>
+                        <button type="button" data-mins="5" class="quick-time-btn px-2.5 py-1 text-xs font-medium rounded-lg bg-palette-warmgray/40 hover:bg-palette-warmgray text-palette-oxford transition">5 min</button>
+                        <button type="button" data-mins="10" class="quick-time-btn px-2.5 py-1 text-xs font-medium rounded-lg bg-palette-warmgray/40 hover:bg-palette-warmgray text-palette-oxford transition">10 min</button>
+                        <button type="button" id="btn-add-one-min" class="ml-auto px-2.5 py-1 text-xs font-semibold rounded-lg border border-palette-beige text-palette-oxford hover:bg-palette-beige hover:text-palette-white transition">+1 min</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- COLUMNA DERECHA (5 cols): Gestión de Nombres y Cola de Turnos -->
+            <section class="lg:col-span-5 bg-palette-white rounded-3xl shadow-xl shadow-palette-oxford/5 border border-palette-lightgray/60 p-6 sm:p-8 flex flex-col">
+                
+                <!-- Encabezado institucional centrado arriba de Lista de Turnos -->
+                <div class="text-center pb-4 mb-4 border-b border-palette-lightgray/60">
+                    <p class="text-sm font-bold text-palette-black tracking-wide">14 Consejo Distrital Electoral</p>
+                    <p class="text-xs font-semibold text-palette-oxford mt-0.5">Minatitlán, Veracruz</p>
+                </div>
+
+                <div class="flex items-center justify-between mb-4">
+                    <div>
+                        <h2 class="text-lg font-bold text-palette-black">Lista de Turnos</h2>
+                        <p class="text-xs text-palette-midgray">Agrega participantes para asignarles turno</p>
+                    </div>
+                    <span id="participants-count" class="px-3 py-1 rounded-full bg-palette-oxford text-palette-beige text-xs font-bold">
+                        0 turnos
+                    </span>
+                </div>
+
+                <!-- Formulario para agregar participante -->
+                <form id="add-participant-form" class="flex gap-2 mb-5">
+                    <input 
+                        type="text" 
+                        id="participant-name-input" 
+                        placeholder="Ej. Eduardo Rangel..." 
+                        required
+                        maxlength="40"
+                        class="flex-grow px-4 py-3 bg-palette-warmgray/30 border border-palette-lightgray rounded-2xl text-sm text-palette-oxford placeholder-palette-midgray focus:outline-none focus:ring-2 focus:ring-palette-beige transition"
+                    >
+                    <button 
+                        type="submit" 
+                        class="px-5 py-3 bg-palette-oxford hover:bg-palette-black active:scale-[0.98] text-palette-white font-semibold text-sm rounded-2xl shadow-md shadow-palette-oxford/15 transition flex items-center gap-1.5 shrink-0"
+                    >
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-palette-beige" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+                        </svg>
+                        <span>Agregar</span>
+                    </button>
+                </form>
+
+                <!-- Contenedor de la lista de turnos -->
+                <div id="turn-list-container" class="flex-grow overflow-y-auto max-h-[380px] pr-1 space-y-2.5">
+                    <!-- Los elementos de la lista se renderizan dinámicamente con JavaScript -->
+                </div>
+
+                <!-- Acciones inferiores de la lista -->
+                <div id="list-footer-actions" class="mt-5 pt-4 border-t border-palette-lightgray/60 flex items-center justify-between text-xs text-palette-midgray hidden">
+                    <span>Haz clic en un turno para activarlo</span>
+                    <button id="btn-clear-all" type="button" class="text-palette-oxford hover:text-palette-black font-semibold underline decoration-palette-beige decoration-2 underline-offset-2 transition">
+                        Limpiar lista
+                    </button>
+                </div>
+            </section>
+
+        </div>
+    </main>
+
+    <!-- Banner modal de alerta cuando finaliza el tiempo -->
+    <div id="time-up-modal" class="fixed inset-0 bg-palette-black/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-palette-white rounded-3xl max-w-sm w-full p-6 sm:p-8 text-center shadow-2xl border border-palette-lightgray transform transition-all">
+            <div class="w-16 h-16 rounded-full bg-palette-oxford text-palette-beige mx-auto flex items-center justify-center mb-4 animate-bounce">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+                </svg>
+            </div>
+            <h3 class="text-xl font-bold text-palette-black mb-1">¡Tiempo Finalizado!</h3>
+            <p id="time-up-message" class="text-sm text-palette-midgray mb-6">El turno ha concluido.</p>
+            
+            <div class="flex flex-col gap-2.5">
+                <button id="modal-btn-next" type="button" class="w-full py-3 px-4 bg-palette-beige hover:opacity-90 text-palette-white font-semibold rounded-2xl shadow-lg shadow-palette-beige/25 transition">
+                    Iniciar Siguiente Turno
+                </button>
+                <button id="modal-btn-close" type="button" class="w-full py-2.5 px-4 bg-palette-warmgray/60 hover:bg-palette-warmgray text-palette-oxford font-medium rounded-2xl transition text-sm">
+                    Cerrar aviso
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * Lógica completa del Temporizador Circular y Sistema de Turnos
+         */
+        document.addEventListener('DOMContentLoaded', () => {
+            // --- CONSTANTES DEL SVG CIRCULAR ---
+            const CIRCLE_RADIUS = 112;
+            const CIRCUMFERENCE = 2 * Math.PI * CIRCLE_RADIUS;
+
+            // --- ESTADO DE LA APLICACIÓN ---
+            const state = {
+                configuredMinutes: 1,
+                totalSeconds: 60,
+                remainingSeconds: 60,
+                isRunning: false,
+                timerInterval: null,
+                endTimeTimestamp: null,
+                participants: [],
+                activeIndex: -1,
+                nextTurnCounter: 1,
+                autoAdvance: false
+            };
+
+            // --- REFERENCIAS AL DOM ---
+            const progressRing = document.getElementById('progress-ring');
+            const timerDisplay = document.getElementById('timer-display');
+            const timerStatusLabel = document.getElementById('timer-status-label');
+            const currentTurnDisplay = document.getElementById('current-turn-display');
+            const statusDot = document.getElementById('status-dot');
+            
+            const btnStartPause = document.getElementById('btn-start-pause');
+            const iconPlay = document.getElementById('icon-play');
+            const iconPause = document.getElementById('icon-pause');
+            const textStartPause = document.getElementById('text-start-pause');
+            const btnReset = document.getElementById('btn-reset');
+            const btnNextTurn = document.getElementById('btn-next-turn');
+
+            const minutesInput = document.getElementById('minutes-input');
+            const btnApplyTime = document.getElementById('btn-apply-time');
+            const quickTimeBtns = document.querySelectorAll('.quick-time-btn');
+            const btnAddOneMin = document.getElementById('btn-add-one-min');
+
+            const addParticipantForm = document.getElementById('add-participant-form');
+            const participantNameInput = document.getElementById('participant-name-input');
+            const turnListContainer = document.getElementById('turn-list-container');
+            const participantsCount = document.getElementById('participants-count');
+            const listFooterActions = document.getElementById('list-footer-actions');
+            const btnClearAll = document.getElementById('btn-clear-all');
+
+            const autoAdvanceToggle = document.getElementById('auto-advance-toggle');
+            const btnTestSound = document.getElementById('btn-test-sound');
+            const timeUpModal = document.getElementById('time-up-modal');
+            const timeUpMessage = document.getElementById('time-up-message');
+            const modalBtnNext = document.getElementById('modal-btn-next');
+            const modalBtnClose = document.getElementById('modal-btn-close');
+
+            // Configurar perímetro inicial del anillo SVG
+            progressRing.style.strokeDasharray = `${CIRCUMFERENCE} ${CIRCUMFERENCE}`;
+            progressRing.style.strokeDashoffset = 0;
+
+            // --- SISTEMA DE SONIDO CON WEB AUDIO API ---
+            function playGentleChime() {
+                try {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    const ctx = new AudioCtx();
+                    const now = ctx.currentTime;
+                    const frequencies = [523.25, 659.25, 783.99, 987.77];
+                    
+                    frequencies.forEach((freq, idx) => {
+                        const osc = ctx.createOscillator();
+                        const gain = ctx.createGain();
+                        
+                        osc.type = 'sine';
+                        osc.frequency.setValueAtTime(freq, now + idx * 0.14);
+                        
+                        gain.gain.setValueAtTime(0.001, now + idx * 0.14);
+                        gain.gain.exponentialRampToValueAtTime(0.15, now + idx * 0.14 + 0.05);
+                        gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.14 + 1.1);
+                        
+                        osc.connect(gain);
+                        gain.connect(ctx.destination);
+                        
+                        osc.start(now + idx * 0.14);
+                        osc.stop(now + idx * 0.14 + 1.2);
+                    });
+                } catch (e) {
+                    console.warn('Web Audio API no disponible o bloqueada:', e);
+                }
+            }
+
+            // --- NOTIFICACIONES FLOTANTES (TOAST) ---
+            function showToast(message, type = 'info') {
+                const container = document.getElementById('toast-container');
+                const toast = document.createElement('div');
+                
+                const bgClass = type === 'success' 
+                    ? 'bg-palette-oxford text-palette-white border-l-4 border-palette-beige' 
+                    : type === 'warning' 
+                    ? 'bg-palette-beige text-palette-white' 
+                    : 'bg-palette-oxford text-palette-white';
+
+                toast.className = `${bgClass} px-4 py-2.5 rounded-xl shadow-lg text-xs sm:text-sm font-medium flex items-center gap-2 transform transition-all duration-300 translate-x-full opacity-0`;
+                toast.textContent = message;
+                
+                container.appendChild(toast);
+                
+                requestAnimationFrame(() => {
+                    toast.classList.remove('translate-x-full', 'opacity-0');
+                });
+
+                setTimeout(() => {
+                    toast.classList.add('translate-x-full', 'opacity-0');
+                    setTimeout(() => toast.remove(), 400);
+                }, 2800);
+            }
+
+            // --- FORMATEO DE TIEMPO MM:SS ---
+            function formatTime(seconds) {
+                const safeSeconds = Math.max(0, Math.ceil(seconds));
+                const mins = Math.floor(safeSeconds / 60);
+                const secs = safeSeconds % 60;
+                return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+            }
+
+            // --- ACTUALIZACIÓN VISUAL DEL CÍRCULO Y TEXTOS ---
+            function updateTimerUI() {
+                timerDisplay.textContent = formatTime(state.remainingSeconds);
+                
+                const progress = state.totalSeconds > 0 
+                    ? Math.max(0, Math.min(1, state.remainingSeconds / state.totalSeconds)) 
+                    : 0;
+                const offset = CIRCUMFERENCE * (1 - progress);
+                progressRing.style.strokeDashoffset = offset;
+
+                // Cambiar color de alerta en los últimos 10 segundos a Gris Oxford
+                if (state.remainingSeconds <= 10 && state.remainingSeconds > 0 && state.isRunning) {
+                    progressRing.style.stroke = '#454248';
+                } else {
+                    progressRing.style.stroke = '#C5A989';
+                }
+
+                // Actualizar estado del botón Iniciar/Pausar
+                if (state.isRunning) {
+                    iconPlay.classList.add('hidden');
+                    iconPause.classList.remove('hidden');
+                    textStartPause.textContent = 'Pausar';
+                    timerStatusLabel.textContent = 'En curso';
+                    statusDot.classList.add('animate-ping');
+                } else {
+                    iconPlay.classList.remove('hidden');
+                    iconPause.classList.add('hidden');
+                    textStartPause.textContent = state.remainingSeconds < state.totalSeconds && state.remainingSeconds > 0 ? 'Reanudar' : 'Iniciar';
+                    timerStatusLabel.textContent = state.remainingSeconds === 0 ? 'Finalizado' : (state.remainingSeconds === state.totalSeconds ? 'Listo' : 'En pausa');
+                    statusDot.classList.remove('animate-ping');
+                }
+
+                // Actualizar cabecera del turno activo
+                if (state.participants.length > 0 && state.activeIndex >= 0 && state.participants[state.activeIndex]) {
+                    const activePerson = state.participants[state.activeIndex];
+                    currentTurnDisplay.textContent = `Turno #${activePerson.turnNumber} - ${activePerson.name}`;
+                } else {
+                    currentTurnDisplay.textContent = 'Sin turnos asignados';
+                }
+            }
+
+            // --- CONTROL DEL TEMPORIZADOR ---
+            function startTimer() {
+                if (state.isRunning) return;
+                
+                if (state.remainingSeconds <= 0) {
+                    state.remainingSeconds = state.totalSeconds;
+                }
+
+                state.isRunning = true;
+                state.endTimeTimestamp = Date.now() + (state.remainingSeconds * 1000);
+                updateTimerUI();
+
+                state.timerInterval = setInterval(() => {
+                    const now = Date.now();
+                    const diffSeconds = (state.endTimeTimestamp - now) / 1000;
+
+                    if (diffSeconds <= 0) {
+                        state.remainingSeconds = 0;
+                        pauseTimer();
+                        handleTimeUp();
+                    } else {
+                        state.remainingSeconds = diffSeconds;
+                        updateTimerUI();
+                    }
+                }, 100);
+            }
+
+            function pauseTimer() {
+                state.isRunning = false;
+                if (state.timerInterval) {
+                    clearInterval(state.timerInterval);
+                    state.timerInterval = null;
+                }
+                updateTimerUI();
+            }
+
+            function resetTimer() {
+                pauseTimer();
+                state.remainingSeconds = state.totalSeconds;
+                updateTimerUI();
+            }
+
+            function setConfiguredMinutes(mins) {
+                const parsed = parseFloat(mins);
+                const validMins = Number.isFinite(parsed) ? Math.max(0.05, Math.min(180, parsed)) : 1;
+                state.configuredMinutes = validMins;
+                state.totalSeconds = Math.max(1, Math.round(validMins * 60));
+                minutesInput.value = validMins;
+                
+                // Resaltar botón rápido si coincide
+                quickTimeBtns.forEach(btn => {
+                    const btnMins = parseFloat(btn.dataset.mins);
+                    if (btnMins === validMins) {
+                        btn.classList.remove('bg-palette-warmgray/40', 'text-palette-oxford', 'font-medium');
+                        btn.classList.add('bg-palette-beige', 'text-palette-white', 'font-semibold');
+                    } else {
+                        btn.classList.add('bg-palette-warmgray/40', 'text-palette-oxford', 'font-medium');
+                        btn.classList.remove('bg-palette-beige', 'text-palette-white', 'font-semibold');
+                    }
+                });
+
+                resetTimer();
+            }
+
+            // --- MANEJO DE FIN DE TIEMPO ---
+            function handleTimeUp() {
+                updateTimerUI();
+                playGentleChime();
+
+                const hasParticipants = state.participants.length > 0 && state.activeIndex >= 0;
+                const currentPerson = hasParticipants ? state.participants[state.activeIndex] : null;
+
+                if (currentPerson) {
+                    currentPerson.completed = true;
+                    renderTurnList();
+                }
+
+                const hasNextTurn = hasParticipants && (state.activeIndex + 1 < state.participants.length);
+
+                if (state.autoAdvance && hasNextTurn) {
+                    showToast(`Tiempo de ${currentPerson.name} terminado. Iniciando siguiente turno...`, 'info');
+                    setTimeout(() => {
+                        advanceToNextTurn(true);
+                    }, 1200);
+                } else {
+                    if (currentPerson) {
+                        timeUpMessage.textContent = `El tiempo del Turno #${currentPerson.turnNumber} (${currentPerson.name}) ha terminado.`;
+                    } else {
+                        timeUpMessage.textContent = `El tiempo configurado (${formatTime(state.totalSeconds)}) ha terminado.`;
+                    }
+
+                    if (hasNextTurn) {
+                        const nextPerson = state.participants[state.activeIndex + 1];
+                        modalBtnNext.textContent = `Iniciar Turno #${nextPerson.turnNumber} (${nextPerson.name})`;
+                        modalBtnNext.classList.remove('hidden');
+                    } else if (hasParticipants && state.participants.length > 1) {
+                        modalBtnNext.textContent = `Volver al primer turno`;
+                        modalBtnNext.classList.remove('hidden');
+                    } else {
+                        modalBtnNext.classList.add('hidden');
+                    }
+
+                    timeUpModal.classList.remove('hidden');
+                    timeUpModal.classList.add('flex');
+                }
+            }
+
+            // --- GESTIÓN DE TURNOS Y PARTICIPANTES ---
+            function addParticipant(name) {
+                const cleanName = name.trim();
+                if (!cleanName) return;
+
+                const newParticipant = {
+                    id: Date.now() + Math.random(),
+                    turnNumber: state.nextTurnCounter++,
+                    name: cleanName,
+                    completed: false
+                };
+
+                state.participants.push(newParticipant);
+
+                if (state.activeIndex === -1) {
+                    state.activeIndex = 0;
+                }
+
+                renderTurnList();
+                updateTimerUI();
+                showToast(`Turno #${newParticipant.turnNumber} asignado a ${newParticipant.name}`, 'success');
+            }
+
+            function selectTurn(index) {
+                if (index < 0 || index >= state.participants.length) return;
+                state.activeIndex = index;
+                resetTimer();
+                renderTurnList();
+            }
+
+            function advanceToNextTurn(autoStart = false) {
+                if (state.participants.length === 0) {
+                    resetTimer();
+                    showToast('No hay participantes en la lista de turnos', 'warning');
+                    return;
+                }
+
+                if (state.activeIndex >= 0 && state.participants[state.activeIndex]) {
+                    state.participants[state.activeIndex].completed = true;
+                }
+
+                if (state.activeIndex + 1 < state.participants.length) {
+                    state.activeIndex++;
+                } else {
+                    state.activeIndex = 0;
+                    showToast('Volviendo al inicio de la lista de turnos', 'info');
+                }
+
+                resetTimer();
+                renderTurnList();
+
+                if (autoStart) {
+                    startTimer();
+                }
+            }
+
+            function removeParticipant(index) {
+                const removed = state.participants[index];
+                state.participants.splice(index, 1);
+
+                if (state.participants.length === 0) {
+                    state.activeIndex = -1;
+                    state.nextTurnCounter = 1;
+                    pauseTimer();
+                } else if (index < state.activeIndex) {
+                    state.activeIndex--;
+                } else if (index === state.activeIndex) {
+                    if (state.activeIndex >= state.participants.length) {
+                        state.activeIndex = state.participants.length - 1;
+                    }
+                    resetTimer();
+                }
+
+                renderTurnList();
+                updateTimerUI();
+                showToast(`Se eliminó el Turno #${removed.turnNumber}`, 'info');
+            }
+
+            function moveParticipant(index, direction) {
+                const targetIndex = index + direction;
+                if (targetIndex < 0 || targetIndex >= state.participants.length) return;
+
+                const activeParticipantId = state.activeIndex >= 0 ? state.participants[state.activeIndex].id : null;
+
+                const temp = state.participants[index];
+                state.participants[index] = state.participants[targetIndex];
+                state.participants[targetIndex] = temp;
+
+                if (activeParticipantId !== null) {
+                    state.activeIndex = state.participants.findIndex(p => p.id === activeParticipantId);
+                }
+
+                renderTurnList();
+                updateTimerUI();
+            }
+
+            function renderTurnList() {
+                participantsCount.textContent = `${state.participants.length} ${state.participants.length === 1 ? 'turno' : 'turnos'}`;
+
+                if (state.participants.length === 0) {
+                    listFooterActions.classList.add('hidden');
+                    turnListContainer.innerHTML = `
+                        <div class="text-center py-10 px-4 border-2 border-dashed border-palette-lightgray rounded-2xl bg-palette-warmgray/15">
+                            <div class="w-12 h-12 rounded-full bg-palette-warmgray/60 text-palette-oxford mx-auto flex items-center justify-center mb-3">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
+                                </svg>
+                            </div>
+                            <p class="text-sm font-semibold text-palette-oxford">La lista está vacía</p>
+                            <p class="text-xs text-palette-midgray mt-1">Escribe un nombre arriba para asignar el Turno #1</p>
+                        </div>
+                    `;
+                    return;
+                }
+
+                listFooterActions.classList.remove('hidden');
+                turnListContainer.innerHTML = '';
+
+                state.participants.forEach((person, index) => {
+                    const isActive = index === state.activeIndex;
+                    
+                    const item = document.createElement('div');
+                    item.className = `group flex items-center justify-between p-3 rounded-2xl border transition-all cursor-pointer ${
+                        isActive 
+                        ? 'bg-palette-warmgray/55 border-palette-beige shadow-sm' 
+                        : 'bg-palette-warmgray/20 hover:bg-palette-warmgray/40 border-transparent hover:border-palette-lightgray'
+                    }`;
+
+                    const leftZone = document.createElement('div');
+                    leftZone.className = 'flex items-center gap-3 flex-grow min-w-0';
+                    leftZone.onclick = () => selectTurn(index);
+
+                    const badge = document.createElement('span');
+                    badge.className = `shrink-0 px-2.5 py-1 rounded-xl text-xs font-bold ${
+                        isActive 
+                        ? 'bg-palette-oxford text-palette-beige' 
+                        : person.completed 
+                        ? 'bg-palette-lightgray/60 text-palette-midgray' 
+                        : 'bg-palette-white text-palette-oxford border border-palette-lightgray'
+                    }`;
+                    badge.textContent = `#${person.turnNumber}`;
+
+                    const nameWrapper = document.createElement('div');
+                    nameWrapper.className = 'truncate';
+                    
+                    const nameEl = document.createElement('p');
+                    nameEl.className = `text-sm font-semibold truncate ${
+                        isActive ? 'text-palette-black' : person.completed ? 'text-palette-gray line-through' : 'text-palette-oxford'
+                    }`;
+                    nameEl.textContent = person.name;
+
+                    nameWrapper.appendChild(nameEl);
+
+                    if (isActive) {
+                        const activeTag = document.createElement('span');
+                        activeTag.className = 'text-[11px] font-semibold text-palette-oxford/80 block';
+                        activeTag.textContent = 'Turno actual';
+                        nameWrapper.appendChild(activeTag);
+                    }
+
+                    leftZone.appendChild(badge);
+                    leftZone.appendChild(nameWrapper);
+
+                    const actionsZone = document.createElement('div');
+                    actionsZone.className = 'flex items-center gap-1 shrink-0 ml-2';
+
+                    // Subir
+                    const btnUp = document.createElement('button');
+                    btnUp.type = 'button';
+                    btnUp.title = 'Subir en la lista';
+                    btnUp.disabled = index === 0;
+                    btnUp.className = 'p-1.5 rounded-lg text-palette-midgray hover:text-palette-oxford hover:bg-palette-white transition disabled:opacity-30 disabled:pointer-events-none';
+                    btnUp.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7" /></svg>`;
+                    btnUp.onclick = (e) => {
+                        e.stopPropagation();
+                        moveParticipant(index, -1);
+                    };
+
+                    // Bajar
+                    const btnDown = document.createElement('button');
+                    btnDown.type = 'button';
+                    btnDown.title = 'Bajar en la lista';
+                    btnDown.disabled = index === state.participants.length - 1;
+                    btnDown.className = 'p-1.5 rounded-lg text-palette-midgray hover:text-palette-oxford hover:bg-palette-white transition disabled:opacity-30 disabled:pointer-events-none';
+                    btnDown.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" /></svg>`;
+                    btnDown.onclick = (e) => {
+                        e.stopPropagation();
+                        moveParticipant(index, 1);
+                    };
+
+                    // Eliminar
+                    const btnDel = document.createElement('button');
+                    btnDel.type = 'button';
+                    btnDel.title = 'Eliminar turno';
+                    btnDel.className = 'p-1.5 rounded-lg text-palette-midgray hover:text-palette-black hover:bg-palette-white transition';
+                    btnDel.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>`;
+                    btnDel.onclick = (e) => {
+                        e.stopPropagation();
+                        removeParticipant(index);
+                    };
+
+                    actionsZone.appendChild(btnUp);
+                    actionsZone.appendChild(btnDown);
+                    actionsZone.appendChild(btnDel);
+
+                    item.appendChild(leftZone);
+                    item.appendChild(actionsZone);
+                    turnListContainer.appendChild(item);
+                });
+            }
+
+            // --- ASIGNACIÓN DE EVENTOS ---
+            btnStartPause.addEventListener('click', () => {
+                if (state.isRunning) {
+                    pauseTimer();
+                } else {
+                    startTimer();
+                }
+            });
+
+            btnReset.addEventListener('click', () => {
+                resetTimer();
+                showToast('Temporizador reiniciado', 'info');
+            });
+
+            btnNextTurn.addEventListener('click', () => {
+                advanceToNextTurn(false);
+            });
+
+            btnApplyTime.addEventListener('click', () => {
+                setConfiguredMinutes(minutesInput.value);
+                showToast(`Duración configurada a ${state.configuredMinutes} min`, 'success');
+            });
+
+            minutesInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    setConfiguredMinutes(minutesInput.value);
+                    showToast(`Duración configurada a ${state.configuredMinutes} min`, 'success');
+                }
+            });
+
+            quickTimeBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const mins = parseFloat(btn.dataset.mins);
+                    setConfiguredMinutes(mins);
+                });
+            });
+
+            btnAddOneMin.addEventListener('click', () => {
+                const currentVal = parseFloat(minutesInput.value) || 0;
+                setConfiguredMinutes(currentVal + 1);
+            });
+
+            addParticipantForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                addParticipant(participantNameInput.value);
+                participantNameInput.value = '';
+                participantNameInput.focus();
+            });
+
+            btnClearAll.addEventListener('click', () => {
+                state.participants = [];
+                state.activeIndex = -1;
+                state.nextTurnCounter = 1;
+                pauseTimer();
+                resetTimer();
+                renderTurnList();
+                updateTimerUI();
+                showToast('Lista de turnos vaciada', 'info');
+            });
+
+            autoAdvanceToggle.addEventListener('change', (e) => {
+                state.autoAdvance = e.target.checked;
+                showToast(
+                    state.autoAdvance 
+                    ? 'Avance automático activado' 
+                    : 'Avance automático desactivado', 
+                    'info'
+                );
+            });
+
+            btnTestSound.addEventListener('click', () => {
+                playGentleChime();
+            });
+
+            modalBtnNext.addEventListener('click', () => {
+                timeUpModal.classList.add('hidden');
+                timeUpModal.classList.remove('flex');
+                advanceToNextTurn(true);
+            });
+
+            modalBtnClose.addEventListener('click', () => {
+                timeUpModal.classList.add('hidden');
+                timeUpModal.classList.remove('flex');
+            });
+
+            // Atajo con tecla Espacio para Iniciar/Pausar cuando no se está escribiendo
+            document.addEventListener('keydown', (e) => {
+                if (e.code === 'Space' && !['INPUT', 'TEXTAREA', 'BUTTON'].includes(document.activeElement.tagName)) {
+                    e.preventDefault();
+                    if (state.isRunning) {
+                        pauseTimer();
+                    } else {
+                        startTimer();
+                    }
+                }
+            });
+
+            // Inicialización
+            setConfiguredMinutes(1);
+            renderTurnList();
+            updateTimerUI();
+        });
+    </script>
+</body>
+</html>
